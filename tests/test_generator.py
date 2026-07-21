@@ -117,6 +117,48 @@ class GeneratorTests(unittest.TestCase):
         self.assertIn("DTSTART;TZID=Asia/Kathmandu:20260701T080000", ics)
         self.assertIn("DTEND;TZID=Asia/Kathmandu:20260701T150000", ics)
 
+    def test_generate_ics_includes_duty_reminders(self):
+        schedule = MonthSchedule.from_dict(
+            {
+                "year": 2026,
+                "month": 7,
+                "days": ["morning", "off"],
+            }
+        )
+        events = schedule.build_events()
+        ics = generate_ics(events, "Duty Schedule", "Asia/Kathmandu")
+
+        self.assertIn("BEGIN:VALARM", ics)
+        self.assertIn("TRIGGER:-PT11H", ics)
+        self.assertIn(
+            "DESCRIPTION:Reminder: [TOMORROW'S DUTY] [Morning]-[Wednesday]-[17 Asar 2083]-[01 Jul 2026]",
+            ics,
+        )
+        self.assertIn("TRIGGER:-PT1H", ics)
+
+        off_block_start = ics.index("SUMMARY:[OFF] [No Duty]")
+        off_block = ics[off_block_start : ics.index("END:VEVENT", off_block_start)]
+        self.assertIn("BEGIN:VALARM", off_block)
+        self.assertIn(
+            "DESCRIPTION:Reminder: [TOMORROW'S DUTY] [OFF] [No Duty]",
+            off_block,
+        )
+        self.assertIn("TRIGGER:-PT11H", off_block)
+        self.assertIn("TRIGGER:-PT1H", off_block)
+
+    def test_night_shift_evening_reminder_is_day_before_duty(self):
+        schedule = MonthSchedule.from_dict(
+            {
+                "year": 2026,
+                "month": 7,
+                "days": ["night"],
+            }
+        )
+        events = schedule.build_events()
+        ics = generate_ics(events, "Duty Schedule", "Asia/Kathmandu")
+
+        self.assertIn("TRIGGER:-PT23H", ics)
+
 
 if __name__ == "__main__":
     unittest.main()
